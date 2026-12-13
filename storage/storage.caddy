@@ -1,0 +1,2 @@
+header /config.json X-Dashly-Storage sqlite
+reverse_proxy /storage.json storage:3000

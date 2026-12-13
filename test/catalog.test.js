@@ -102,3 +102,28 @@ for (const [path, change] of [
       (err) => err.message.startsWith(path)
     );
   });
+
+import { loadWorkspace } from '../src/config-loader.js';
+test('workspace variables respect environment overrides and validate expanded URLs', () => {
+  const cfg = example('workspace');
+  assert.equal(loadWorkspace(cfg)[0].services[0].url, 'https://github.com/rstek/dashly');
+  cfg.dashboards[0].environments[0].variables = { host: 'dev.example.org' };
+  assert.equal(loadWorkspace(cfg)[0].services[0].url, 'https://dev.example.org/rstek/dashly');
+  cfg.dashboards[0].services[0].url = '{{missing}}';
+  assert.throws(() => loadWorkspace(cfg), /unknown variable/);
+  cfg.dashboards[0].services[0].url = '{{scheme}}:alert(1)';
+  cfg.variables.scheme = 'javascript';
+  assert.throws(() => loadWorkspace(cfg), /HTTP/);
+});
+
+import { changes } from '../src/changes.js';
+test('comparison lists additions, removals and changed array entries, ignoring key order', () => {
+  const from = { a: [{ name: 'One' }], b: 0, blank: null };
+  const to = { b: 0, a: [{ name: 'Two' }, false], newKey: '' };
+  assert.deepEqual(changes(from, to), [
+    { path: 'a[0].name', previous: 'One', next: 'Two' },
+    { path: 'a[1]', previous: undefined, next: false },
+    { path: 'blank', previous: null, next: undefined },
+    { path: 'newKey', previous: undefined, next: '' },
+  ]);
+});

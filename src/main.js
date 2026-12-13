@@ -1,29 +1,43 @@
 import { mount } from 'svelte';
-import App from './App.svelte';
-import { loadConfig } from './config-loader.js';
+import App from './Workspace.svelte';
+import { loadWorkspace } from './config-loader.js';
 import demo from '../examples/engineering.json';
 
-async function main() {
-  let catalog;
-  let source = demo;
-  let error;
-  try {
-    const response = await fetch('/config.json', { cache: 'no-store' });
-    if (response.status === 404) catalog = loadConfig(demo);
-    else {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const json = await response.json();
-      catalog = loadConfig(json);
-      source = json;
+async function readConfig() {
+  const response = await fetch('/config.json', { cache: 'no-store' });
+  let fallback = false;
+  if (response.headers.get('X-Dashly-Storage') === 'sqlite') {
+    try {
+      const result = await fetch('/storage.json', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!result.ok) throw new Error('Storage unavailable');
+      const { config, ...storage } = await result.json();
+      if (storage.mode !== 'readonly') {
+        if (!['open', 'protected'].includes(storage.mode))
+          throw new Error('Unsupported storage mode');
+        return { source: config, catalogs: loadWorkspace(config), storage };
+      }
+    } catch {
+      fallback = true;
     }
-  } catch (reason) {
-    error = reason.message;
-    catalog = loadConfig(demo);
   }
-  mount(App, {
-    target: document.getElementById('app'),
-    props: { catalog, error, source, isDemo: source === demo },
-  });
+  if (response.status === 404 && !fallback)
+    return { source: demo, catalogs: loadWorkspace(demo), isDemo: true };
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const source = await response.json();
+  return { source, catalogs: loadWorkspace(source), fallback };
+}
+
+async function main() {
+  let props;
+  try {
+    props = await readConfig();
+  } catch (error) {
+    props = { source: demo, catalogs: loadWorkspace(demo), isDemo: true, error: error.message };
+  }
+  mount(App, { target: document.getElementById('app'), props });
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = '/custom.css';
