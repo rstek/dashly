@@ -5,6 +5,7 @@
     error,
     source,
     isDemo,
+    storage,
     catalogs,
     current,
     switchTo,
@@ -176,8 +177,8 @@
   <dialog bind:this={dialog} aria-labelledby="config-heading" onclose={() => (json = '')}>
     <div class="config-head">
       <div>
-        <h2 id="config-heading">{isDemo ? 'Built-in demo' : 'config.json'}</h2>
-        <p>Active configuration · Read only</p>
+        <h2 id="config-heading">{isDemo ? 'Built-in demo' : storage ? 'SQLite' : 'config.json'}</h2>
+        <p>Active configuration · Read only{storage?.edited ? ' · Differs from seed' : ''}</p>
       </div>
       <button class="close" aria-label="Close configuration" onclick={() => dialog.close()}
         >✕</button
@@ -252,7 +253,7 @@
         {/each}
       </nav>
     </aside>
-    <main class="content">
+    <svelte:element this={preview ? 'div' : 'main'} class="content">
       {#if dashboard.subtitle}<p class="subtitle">{dashboard.subtitle}</p>{/if}
       <div class="toolbar">
         <nav class="env-tabs" aria-label={envLabel}>
@@ -349,7 +350,7 @@
       {/each}
       <div class="sr" role="status">{copied ? 'Copied ' + copied.name : ''}</div>
       {#if dashboard.footer}<footer>{dashboard.footer}</footer>{/if}
-    </main>
+    </svelte:element>
   </div>
 </div>
 
@@ -409,6 +410,9 @@
   .brand svg,
   .clear {
     color: var(--accent);
+  }
+  .clear {
+    color: var(--text);
   }
   h1,
   h2,
@@ -525,6 +529,7 @@
     outline: none;
   }
   kbd {
+    color: var(--text-muted);
     white-space: nowrap;
     flex: none;
     border: 1px solid var(--border);
@@ -545,7 +550,7 @@
     grid-column: 1;
     grid-row: 2;
   }
-  main {
+  .content {
     grid-column: 2;
     grid-row: 1/3;
   }
@@ -597,7 +602,7 @@
     background: var(--group-color, var(--accent));
     flex: none;
   }
-  main {
+  .content {
     flex: 1;
     padding: 28px 3% 30px 2%;
   }
@@ -775,7 +780,7 @@
     --text: #f2f6ff;
     --text-muted: #c1cee0;
     --border: #394965;
-    --accent: #739eff;
+    --accent: #355fce;
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
@@ -785,7 +790,7 @@
       --text: #f2f6ff;
       --text-muted: #c1cee0;
       --border: #394965;
-      --accent: #739eff;
+      --accent: #355fce;
       color-scheme: dark;
     }
   }
@@ -793,7 +798,13 @@
     grid-template-columns: 1fr;
   }
   .app[data-layout='columns'] .services-grid {
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(
+        max(220px, calc((100% - (var(--columns) - 1) * var(--gap, 16px)) / var(--columns))),
+        1fr
+      )
+    );
   }
   .compact .card-link {
     padding: 10px;
@@ -807,6 +818,7 @@
     padding-top: 6px;
   }
   .compact .services-grid {
+    --gap: 8px;
     gap: 8px;
   }
   @container (min-width:860px) {
@@ -842,7 +854,7 @@
       display: block;
     }
     .app-bar,
-    main,
+    .content,
     aside {
       padding: 16px;
     }

@@ -1,0 +1,23 @@
+services:
+  dashly:
+    build: .
+    environment:
+      NO_PROXY: storage
+    ports:
+      - "127.0.0.1:${DASHLY_PORT:-8090}:80"
+    volumes:
+      - ./storage/storage.caddy:/etc/caddy/extra/storage.caddy:ro
+      - ./config.json:/usr/share/caddy/html/config.json:ro
+    depends_on:
+      - storage
+  storage:
+    build:
+      context: .
+      dockerfile: storage/Dockerfile
+    environment:
+      DASHLY_TOKEN: ${DASHLY_TOKEN:?Set a random write token of at least 24 characters}
+    volumes:
+      - ./config.json:/seed/config.json:ro
+      - dashly-data:/data
+volumes:
+  dashly-data:

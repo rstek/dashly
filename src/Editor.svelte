@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import App from './App.svelte';
   import { loadWorkspace } from './config-loader.js';
-  let { source, current, close } = $props();
+  let { source, current, close, storage } = $props();
   const format = (value) => JSON.stringify(value, null, 2);
   let draft = $state('');
   let catalogs = $state.raw([]);
@@ -10,6 +10,36 @@
   let issue = $state('');
   let notice = $state('');
   let fileInput;
+  let token = $state('');
+  let reviewed = $state(false);
+  let busy = $state(false);
+  let saved = $state(false);
+  async function save() {
+    if (!window.confirm('Replace the shared SQLite configuration with this draft?')) return;
+    busy = true;
+    try {
+      const response = await fetch('/storage.json', {
+        method: 'PUT',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+          'If-Match': storage.etag,
+          'X-Accept-Seed': reviewed ? 'reviewed' : 'no',
+        },
+        body: draft,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error(await response.json());
+      saved = true;
+      location.reload();
+    } catch (error) {
+      notice = 'Save failed. ' + error.message;
+    } finally {
+      busy = false;
+      token = '';
+    }
+  }
   let dirty = $derived(draft !== format(source));
 
   function update(text) {
@@ -82,7 +112,7 @@
 
 <svelte:window
   onbeforeunload={(e) => {
-    if (dirty) e.preventDefault();
+    if (dirty && !saved) e.preventDefault();
   }}
 />
 <div class="studio">
@@ -100,8 +130,35 @@
     <button class="primary" disabled={!!issue} onclick={download}>Download JSON</button>
     <button onclick={leave}>Close</button>
   </header>
-  <div class="split">
-    <section>
+  {#if storage && storage.drift !== 'invalid'}
+    <div class="save" role="region" aria-label="SQLite storage">
+      {#if storage.drift === 'changed'}
+        <details>
+          <summary>Review changed JSON seed</summary>
+          <pre>{format(storage.seedConfig)}</pre>
+          <button onclick={() => update(format(storage.seedConfig))}>Load seed into draft</button>
+          <label
+            ><input type="checkbox" bind:checked={reviewed} /> Accept this seed as the new baseline on
+            save</label
+          >
+        </details>
+      {/if}
+      <input
+        type="password"
+        aria-label="Write token"
+        placeholder="Write token"
+        autocomplete="off"
+        bind:value={token}
+      />
+      <button
+        class="primary"
+        disabled={!token || busy || !!issue || (storage.drift === 'changed' && !reviewed)}
+        onclick={save}>Save to SQLite</button
+      >
+    </div>
+  {/if}
+  <main class="split">
+    <section aria-label="JSON draft">
       <div class="row">
         <label for="draft">config.json</label><span class:invalid={issue} role="status"
           >{issue ? 'Invalid draft' : 'Valid JSON'}</span
@@ -116,11 +173,11 @@
       {#if issue}<p role="alert">{issue}. Preview shows the last valid configuration.</p>{/if}
       {#if notice}<p role="alert">{notice}</p>{/if}
       <p>
-        Changes stay in this tab. Import Dashly JSON or an HTML bookmark export to replace this
-        draft.
+        Changes stay in this tab{storage ? ' until saved' : ''}. Import Dashly JSON or an HTML
+        bookmark export to replace this draft.
       </p>
     </section>
-    <div class="preview">
+    <section class="preview" aria-label="Live preview">
       <div class="row"><strong>Live preview</strong><span>Health checks paused</span></div>
       {#if catalogs[selected]}
         {#key selected}
@@ -133,11 +190,40 @@
           />
         {/key}
       {/if}
-    </div>
-  </div>
+    </section>
+  </main>
 </div>
 
 <style>
+  .save {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 18px;
+    background: #edf3ff;
+  }
+  details {
+    flex: 1;
+    min-width: 220px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  pre {
+    overflow: auto;
+    max-height: 23vh;
+    background: white;
+    padding: 10px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  input[type='password'] {
+    border: 1px solid #cbd6e6;
+    border-radius: 8px;
+    padding: 10px;
+  }
   .studio {
     height: 100dvh;
     display: flex;
@@ -184,7 +270,7 @@
     display: grid;
     grid-template-columns: 37% 63%;
   }
-  section {
+  section:not(.preview) {
     display: flex;
     flex-direction: column;
     background: #112137;
@@ -196,10 +282,10 @@
     font-weight: 600;
     justify-content: space-between;
   }
-  section .row {
+  section:not(.preview) .row {
     border-color: #314766;
   }
-  section span {
+  section:not(.preview) span {
     color: #82ebca;
   }
   p[role='alert'],

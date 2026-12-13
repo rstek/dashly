@@ -1,5 +1,6 @@
 :80 {
 	root * /usr/share/caddy/html
+	import /etc/caddy/extra/*.caddy
 
 	# SPA routing: fall back to index.html only for non-asset paths.
 	# Missing asset files (e.g. /custom.css) must 404, not return HTML.

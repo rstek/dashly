@@ -119,14 +119,26 @@ try {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.reload();
   await page.getByText('Online', { exact: true }).waitFor();
+  await page.addScriptTag({ path: axe });
+  const audit = async () =>
+    assert.deepEqual(
+      await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)),
+      []
+    );
   await page.keyboard.press('Control+Shift+k');
   await page.keyboard.type('study');
   await page.keyboard.press('Enter');
   await page.locator('[data-theme=dark]').waitFor();
+  await audit();
   await page.locator('select').selectOption({ label: 'Engineering' });
   await page.locator('.config-open').click();
   await page.getByText('Edit config').click();
   const draft = page.locator('#draft');
+  await draft.waitFor();
+  await audit();
+  await page.setViewportSize({ width: 320, height: 820 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await audit();
   await draft.fill('{');
   assert.ok(await page.getByText('Download JSON').isDisabled());
   assert.equal(await page.locator('h1').innerText(), 'Engineering');

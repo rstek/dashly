@@ -1,16 +1,31 @@
 <script>
   import Editor from './Editor.svelte';
   import App from './App.svelte';
-  let { catalogs, source, error, isDemo } = $props();
+  let { catalogs, source, error, isDemo, storage, fallback } = $props();
   let editing = $state(false);
   let current = $state(0);
 </script>
 
 {#if editing}
-  <Editor {source} {current} close={() => (editing = false)} />
+  <Editor {storage} {source} {current} close={() => (editing = false)} />
 {:else}
+  {#if fallback}<div role="alert">
+      SQLite unavailable. Using config.json in read-only mode. <button
+        onclick={() => location.reload()}>Retry</button
+      >
+    </div>
+  {:else if storage?.drift === 'changed'}<div role="alert">
+      The JSON seed changed. SQLite {storage.edited
+        ? 'has independent edits'
+        : 'is unchanged since import'}.
+      <button onclick={() => (editing = true)}>Review changes</button>
+    </div>
+  {:else if storage?.drift === 'invalid'}<div role="alert">
+      The seed is missing or invalid. Showing SQLite data. Saving is paused.
+    </div>{/if}
   {#key current}
     <App
+      {storage}
       {source}
       edit={() => (editing = true)}
       {error}
@@ -22,3 +37,20 @@
     />
   {/key}
 {/if}
+
+<style>
+  div {
+    background: #fff0cd;
+    color: #613a06;
+    padding: 12px 4%;
+    font-size: 15px;
+  }
+  button {
+    color: inherit;
+    background: none;
+    border: none;
+    text-decoration: underline;
+    font: inherit;
+    cursor: pointer;
+  }
+</style>

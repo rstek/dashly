@@ -10,7 +10,9 @@ Note: I did not google the name "Dashly", so I did not realise that there are ot
 - Full-text search (`Ctrl+K` / `Cmd+K`)
 - Saved views, searchable tags and labels defined in JSON
 - Runtime `custom.css` override (no rebuild)
-- Docker-ready
+- Live JSON editor with preview, bookmark import and download
+- Multiple dashboards, themes, layouts, command palette and optional health checks
+- Static Docker deployment or optional SQLite with seed drift detection
 
 ![Dashly](./screenshot.png)
 
@@ -25,7 +27,27 @@ Start with [engineering](examples/engineering.json), [education](examples/educat
 
 Choose **View config** in the header to inspect the full JSON used on this page load. **Copy JSON** copies a formatted version, including entries hidden by filters. If clipboard access is blocked, use your device’s Copy command on the selected text. Press Escape to return to the same search and filters.
 
-The dialog is read-only. It shows **Built-in demo** when the file is missing or invalid. To change the dashboard, edit the mounted `config.json` and refresh. Anyone who can open the dashboard can read its configuration. Keep credentials and private tokens out of it.
+### Edit, import and export
+
+From **View config**, choose **Edit config**. Changes appear in the live preview. If a draft becomes invalid, the preview keeps the last valid state and download and save are disabled. **Reset** restores the configuration loaded when the editor opened.
+
+**Import** replaces the draft with Dashly JSON or an HTML bookmark export. HTML folders are flattened into one collection and only HTTP(S) links are imported. **Download JSON** exports the entire workspace. With static hosting, replace the mounted file and refresh to apply the download. Anyone with dashboard access can read the configuration. Keep credentials and private tokens out of it.
+
+### Multiple dashboards and presentation
+
+[workspace.json](examples/workspace.json) runs two dashboards from one file. Use the existing single dashboard format or put complete configurations inside a top-level `dashboards` array. Use the dashboard selector or **Commands** (Ctrl/Cmd + Shift + K) to switch. Type to filter, use the arrow keys to navigate, and press Enter to open a service or apply a view. Ctrl/Cmd + K still focuses inline search.
+
+| Optional dashboard field | Values | Default |
+| --- | --- | --- |
+| `theme` | `light`, `dark`, `system` | `light` |
+| `accent` | Six-digit hex color, e.g. `#245ad1` | Theme color |
+| `density` | `comfortable`, `compact` | `comfortable` |
+| `layout` | `grid`, `list`, `columns` | `grid` |
+| `columns` | 1–6, reduced to fit narrow screens | 3 |
+
+Define `variables` as a map of string values alongside `dashboards`, alongside `services`, or inside an environment. The most specific value wins. Use `{{host}}` in service URLs, descriptions or health URLs. Substitution runs once before URL validation. The editor preserves the placeholders.
+
+A service may opt into a browser health check with `"health": "/ready"`. The browser makes a HEAD request without credentials when the card appears or its endpoint changes. Success shows **Online**. Other responses show the HTTP status. Timeouts after five seconds, network errors and cross-origin restrictions show **Unknown**. Use trusted endpoints that support HEAD and allow your dashboard origin. Checks are disabled in the editor preview.
 
 ### Example
 
@@ -86,7 +108,10 @@ If the file is absent it 404s harmlessly.
 ```css
 /* custom.css */
 body {
-  background: #0b1021;
+  --bg: #0b1021;
+  --text: #e5edfc;
+  --surface: #172138;
+  --text-muted: #b7c5df;
 }
 ```
 
@@ -124,6 +149,31 @@ services:
       - ./custom.css:/usr/share/caddy/html/custom.css:ro
 ```
 
+## Optional SQLite storage
+
+The normal Docker image is still a static site. For shared edits, use the included Compose file from a checkout. It adds a Node 24 SQLite service behind Caddy. Only the web port is published, bound to localhost.
+
+```bash
+# Start with a readable seed if you do not already have one.
+test -f config.json || cp examples/workspace.json config.json
+export DASHLY_TOKEN="$(openssl rand -hex 32)"
+docker compose -f compose.sqlite.yaml up -d --build
+```
+
+Open [localhost:8090](http://localhost:8090). Store the generated token in a secret manager and supply it when recreating the service. In **Edit config**, enter the token and choose **Save to SQLite**. The token grants write access to every dashboard. Use HTTPS and access controls before exposing this service to other users. Reads are public. The storage container runs as UID 1000 and needs read access to the seed. Use hex group colors for server validation. The seed and each write are limited to 2 MiB.
+
+| Event | Result |
+| --- | --- |
+| First read with an empty database | A valid `config.json` seeds the workspace in the `dashly-data` volume. |
+| Normal save | SQLite becomes the active configuration. The mounted file stays untouched. |
+| File changes | Dashly compares a SHA-256 digest on load and before writes. Formatting and object key order are ignored. Array order matters. |
+| Both sources change | **Review changes** shows the stored draft and the new seed. Keep the draft, merge manually or load the seed. Explicitly accept the baseline before saving. |
+| Another editor saves first | The stale write is rejected. Download the draft before refreshing to compare edits. |
+| Missing or invalid seed | Existing SQLite data remains readable. Writes pause until the seed is repaired. |
+| Storage unavailable | Dashly falls back to the mounted JSON with a warning and no database saves. Retry after recovery. If neither source loads, the built-in demo appears. |
+
+The browser checks for drift on refresh. If an editor replaces the bind-mounted file atomically, recreate the containers to pick up the new file with `docker compose -f compose.sqlite.yaml up -d --force-recreate`. Export a backup with **Download JSON** before replacing a workspace. To return to static mode, mount that export as `config.json` with the standard Docker command. Keep the volume until the export is verified.
+
 ## Development
 
 ```bash
@@ -136,7 +186,7 @@ Config changes are picked up on page refresh (no cache headers on config.json).
 
 ### Verification
 
-Run the catalog tests, lint and build with Node 22.12+ and npm. The optional browser check uses a local Chromium executable and intercepts requests to serve the built files and each example. Browser tooling stays outside the app dependencies.
+Run the catalog tests, lint and build with Node 24 and npm. The optional browser check uses a local Chromium executable and intercepts requests to serve the built files and each example. Browser tooling stays outside the app dependencies.
 
 ```bash
 npm ci
