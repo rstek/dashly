@@ -1,0 +1,125 @@
+{
+  "dashboard": {
+    "title": "Dashly",
+    "environmentLabel": "Workspace",
+    "groupLabel": "Categories",
+    "serviceLabel": "Resources",
+    "badge": "Demo",
+    "subtitle": "Mount config.json to replace this example with your own links.",
+    "footer": "Dashly · Example configuration"
+  },
+  "environments": [
+    {
+      "id": "project",
+      "name": "Project"
+    },
+    {
+      "id": "tooling",
+      "name": "Tooling"
+    }
+  ],
+  "groups": [
+    {
+      "id": "development",
+      "name": "Development",
+      "color": "#2563eb",
+      "environment": "project"
+    },
+    {
+      "id": "infrastructure",
+      "name": "Infrastructure",
+      "color": "#078568",
+      "environment": "project"
+    },
+    {
+      "id": "reference",
+      "name": "Reference",
+      "color": "#9251cc",
+      "environment": "project"
+    }
+  ],
+  "services": [
+    {
+      "name": "Dashly",
+      "description": "Source code and release history",
+      "url": "https://github.com/rstek/dashly",
+      "environment": "project",
+      "group": "development",
+      "tags": ["essential"]
+    },
+    {
+      "name": "Svelte",
+      "description": "Component API and tutorials",
+      "url": "https://svelte.dev/docs",
+      "environment": "tooling",
+      "group": "development",
+      "tags": []
+    },
+    {
+      "name": "Vite",
+      "description": "Build options and plugins",
+      "url": "https://vite.dev/guide/",
+      "environment": "tooling",
+      "group": "development",
+      "tags": []
+    },
+    {
+      "name": "Docker Hub",
+      "description": "Dashly container images",
+      "url": "https://hub.docker.com/r/rstek/dashly",
+      "environment": "project",
+      "group": "infrastructure",
+      "tags": ["essential"]
+    },
+    {
+      "name": "Caddy",
+      "description": "Web server configuration",
+      "url": "https://caddyserver.com/docs/",
+      "environment": "tooling",
+      "group": "infrastructure",
+      "tags": []
+    },
+    {
+      "name": "Bun",
+      "description": "Runtime and package manager",
+      "url": "https://bun.sh/docs",
+      "environment": "tooling",
+      "group": "infrastructure",
+      "tags": []
+    },
+    {
+      "name": "Configuration",
+      "description": "Set up your first dashboard",
+      "url": "https://github.com/rstek/dashly#configuration",
+      "environment": "project",
+      "group": "reference",
+      "tags": ["essential"]
+    },
+    {
+      "name": "MDN Web Docs",
+      "description": "Browser APIs and compatibility",
+      "url": "https://developer.mozilla.org",
+      "environment": "tooling",
+      "group": "reference",
+      "tags": []
+    },
+    {
+      "name": "Web accessibility",
+      "description": "Standards and practical guidance",
+      "url": "https://www.w3.org/WAI/",
+      "environment": "tooling",
+      "group": "reference",
+      "tags": []
+    }
+  ],
+  "views": [
+    {
+      "name": "Essentials",
+      "query": "essential"
+    },
+    {
+      "name": "Tooling resources",
+      "environment": "tooling"
+    }
+  ]
+}

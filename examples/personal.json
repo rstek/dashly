@@ -1,0 +1,68 @@
+{
+  "dashboard": {
+    "title": "Home base",
+    "environmentLabel": "Network",
+    "groupLabel": "Collections",
+    "serviceLabel": "Bookmarks"
+  },
+  "environments": [
+    {
+      "id": "local",
+      "name": "Local"
+    },
+    {
+      "id": "online",
+      "name": "Online"
+    }
+  ],
+  "groups": [
+    {
+      "id": "library",
+      "name": "Library",
+      "color": "#c53367",
+      "environment": "local"
+    },
+    {
+      "id": "travel",
+      "name": "Travel",
+      "color": "#a56011",
+      "environment": "local"
+    }
+  ],
+  "services": [
+    {
+      "name": "Books",
+      "description": "Public domain books",
+      "url": "https://www.gutenberg.org/",
+      "environment": "online",
+      "group": "library",
+      "tags": ["essential"]
+    },
+    {
+      "name": "Media",
+      "description": "Local library",
+      "url": "http://localhost:8096",
+      "environment": "local",
+      "group": "library",
+      "tags": []
+    },
+    {
+      "name": "Maps",
+      "description": "Plan a route",
+      "url": "https://www.openstreetmap.org/",
+      "environment": "online",
+      "group": "travel",
+      "tags": ["essential"]
+    }
+  ],
+  "views": [
+    {
+      "name": "Daily picks",
+      "query": "essential"
+    },
+    {
+      "name": "Online bookmarks",
+      "environment": "online"
+    }
+  ]
+}

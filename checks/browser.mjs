@@ -1,0 +1,88 @@
+// Optional development check. See README for the isolated dependency install.
+import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import process from 'node:process';
+
+const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+const page = await browser.newPage();
+page.setDefaultTimeout(5000);
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+let data;
+await page.route('**/*', (route) => {
+  const url = new URL(route.request().url());
+  if (url.origin !== 'http://localhost:4173') return route.abort();
+  if (url.pathname === '/config.json')
+    return route.fulfill(data ? { json: data } : { status: 404 });
+  if (url.pathname === '/custom.css')
+    return route.fulfill({ contentType: 'text/css', body: 'body{--custom:yes}' });
+  return route.fulfill({ path: 'dist' + (url.pathname === '/' ? '/index.html' : url.pathname) });
+});
+async function checkExample(name) {
+  data = JSON.parse(readFileSync('examples/' + name + '.json', 'utf8'));
+  await page.goto('http://localhost:4173/');
+  const cards = page.locator('article');
+  await cards.first().waitFor();
+  assert.equal(await page.title(), data.dashboard.title);
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--custom')),
+    'yes'
+  );
+  for (const width of [1366, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 920 });
+    await page.reload();
+    await cards.first().waitFor();
+    await page.addScriptTag({ path: axe });
+    assert.equal(await page.locator('aside').isVisible(), width > 800);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (!(await page.locator('aside').isVisible())) await page.locator('.toggle').click();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const violations = await page.evaluate(async () =>
+      (await window.axe.run()).violations.map((v) => [v.id, v.nodes[0].target])
+    );
+    assert.deepEqual(violations, []);
+    assert.equal(await cards.count(), data.services.length);
+    await page.locator('aside nav:first-child button').first().click();
+    assert.equal(
+      await cards.count(),
+      data.services.filter((s) => s.tags.includes('essential')).length
+    );
+    await page.keyboard.press('Escape');
+    await page.locator('.env-tabs button').last().click();
+    assert.equal(
+      await cards.count(),
+      data.services.filter((s) => s.environment === data.environments.at(-1).id).length
+    );
+    await page.keyboard.press('Escape');
+    await page.locator('aside nav:last-child button').last().click();
+    assert.equal(
+      await cards.count(),
+      data.services.filter((s) => s.group === data.groups.at(-1).id).length
+    );
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('zzzzz');
+    await page.locator('.empty-state').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await cards.count(), data.services.length);
+  }
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: null }));
+  await page.locator('.card-copy').first().click();
+  assert.equal(await page.locator('label input').inputValue(), new URL(data.services[0].url).href);
+  console.log(name, 'passed');
+}
+
+try {
+  for (const name of ['engineering', 'personal', 'education']) await checkExample(name);
+  for (data of [null, { dashboard: {} }]) {
+    await page.reload();
+    await page.locator('article').first().waitFor();
+    assert.equal(await page.locator('.error').count(), data ? 1 : 0);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

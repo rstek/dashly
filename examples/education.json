@@ -1,0 +1,68 @@
+{
+  "dashboard": {
+    "title": "Study desk",
+    "environmentLabel": "Location",
+    "groupLabel": "Subjects",
+    "serviceLabel": "Lessons"
+  },
+  "environments": [
+    {
+      "id": "class",
+      "name": "Class"
+    },
+    {
+      "id": "home",
+      "name": "Home"
+    }
+  ],
+  "groups": [
+    {
+      "id": "math",
+      "name": "Math",
+      "color": "#008674",
+      "environment": "class"
+    },
+    {
+      "id": "science",
+      "name": "Science",
+      "color": "#483fea",
+      "environment": "class"
+    }
+  ],
+  "services": [
+    {
+      "name": "Algebra",
+      "description": "Practice equations",
+      "url": "https://www.khanacademy.org/math/algebra",
+      "environment": "class",
+      "group": "math",
+      "tags": ["essential"]
+    },
+    {
+      "name": "Graphing",
+      "description": "Plot a function",
+      "url": "https://www.desmos.com/calculator",
+      "environment": "home",
+      "group": "math",
+      "tags": []
+    },
+    {
+      "name": "Space",
+      "description": "Explore the solar system",
+      "url": "https://science.nasa.gov/solar-system/",
+      "environment": "home",
+      "group": "science",
+      "tags": ["essential"]
+    }
+  ],
+  "views": [
+    {
+      "name": "Required reading",
+      "query": "essential"
+    },
+    {
+      "name": "Home lessons",
+      "environment": "home"
+    }
+  ]
+}
