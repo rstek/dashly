@@ -22,7 +22,38 @@ function unique(map, id, path) {
   check(id !== 'all' && !map.has(id), path + '.id is reserved or duplicated: ' + id);
 }
 
-export function loadConfig(config) {
+function variables(values = {}, path) {
+  fields(values, path, []);
+  for (const [key, value] of Object.entries(values)) {
+    check(typeof value === 'string', path + '.' + key + ' must be a string');
+  }
+  return values;
+}
+
+function expand(text, vars, path) {
+  return text.replace(/\{\{([\w.-]+)\}\}/g, (_, key) => {
+    check(Object.hasOwn(vars, key), path + ' references unknown variable ' + key);
+    return vars[key];
+  });
+}
+
+export function loadWorkspace(source) {
+  if (source?.dashboards === undefined) return [loadConfig(source)];
+  check(
+    Array.isArray(source.dashboards) && source.dashboards.length,
+    'Expected at least one dashboard'
+  );
+  const shared = variables(source.variables, 'variables');
+  return source.dashboards.map((item, i) => {
+    try {
+      return loadConfig(item, shared);
+    } catch (error) {
+      throw new Error('dashboards[' + i + '].' + error.message);
+    }
+  });
+}
+
+export function loadConfig(config, shared = {}) {
   check(config && typeof config === 'object', 'Expected a JSON object');
   fields(
     config.dashboard,
@@ -35,11 +66,32 @@ export function loadConfig(config) {
     check(Array.isArray(list), key + ' must be an array');
   }
   check(environments.length, 'At least one environment is required');
+  const defaults = { ...shared, ...variables(config.variables, 'variables') };
+  for (const [key, allowed] of Object.entries({
+    theme: ['light', 'dark', 'system'],
+    layout: ['grid', 'list', 'columns'],
+    density: ['compact', 'comfortable'],
+  })) {
+    check(
+      dashboard[key] === undefined || allowed.includes(dashboard[key]),
+      'dashboard.' + key + ' must be ' + allowed.join(' or ')
+    );
+  }
+  check(
+    dashboard.accent === undefined || /^#[a-f0-9]{6}$/i.test(dashboard.accent),
+    'dashboard.accent must be #RRGGBB'
+  );
+  check(
+    dashboard.columns === undefined ||
+      (Number.isInteger(dashboard.columns) && dashboard.columns >= 1 && dashboard.columns <= 6),
+    'dashboard.columns must be 1–6'
+  );
   const envs = new Map();
   environments.forEach((env, i) => {
     const path = 'environments[' + i + ']';
     fields(env, path, ['id', 'name']);
     unique(envs, env.id, path);
+    variables(env.variables, path + '.variables');
     envs.set(env.id, env);
   });
 
@@ -74,7 +126,15 @@ export function loadConfig(config) {
       choices?.get(service.environment) ??
       (choices?.size === 1 ? choices.values().next().value : null);
     check(group, path + '.group is unknown or ambiguous for this environment');
-    const { url, tags = [] } = service;
+    const vars = { ...defaults, ...environment.variables };
+    const url = expand(service.url, vars, path + '.url');
+    const description = expand(service.description || '', vars, path + '.description');
+    const { tags = [] } = service;
+    check(
+      service.health === undefined || (typeof service.health === 'string' && service.health.trim()),
+      path + '.health must be a URL'
+    );
+    const health = service.health && expand(service.health, vars, path + '.health');
     check(
       Array.isArray(tags) && tags.every((t) => typeof t === 'string' && t.trim()),
       path + '.tags must contain non-empty strings'
@@ -84,9 +144,14 @@ export function loadConfig(config) {
       URL.canParse(url, base) && ['http:', 'https:'].includes(new URL(url, base).protocol),
       path + '.url must use HTTP(S) or a relative path'
     );
+    if (health)
+      check(
+        URL.canParse(health, base) && ['http:', 'https:'].includes(new URL(health, base).protocol),
+        path + '.health must use HTTP(S)'
+      );
     const index = [
       service.name,
-      service.description,
+      description,
       url,
       environment.id,
       environment.name,
@@ -97,7 +162,7 @@ export function loadConfig(config) {
     ]
       .join(' ')
       .toLowerCase();
-    return { ...service, environment, group, tags, index };
+    return { ...service, url, description, health, environment, group, tags, index };
   });
 
   views.forEach((view, i) => {

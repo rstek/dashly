@@ -102,3 +102,16 @@ for (const [path, change] of [
       (err) => err.message.startsWith(path)
     );
   });
+
+import { loadWorkspace } from '../src/config-loader.js';
+test('workspace variables respect environment overrides and validate expanded URLs', () => {
+  const cfg = example('workspace');
+  assert.equal(loadWorkspace(cfg)[0].services[0].url, 'https://github.com/rstek/dashly');
+  cfg.dashboards[0].environments[0].variables = { host: 'dev.example.org' };
+  assert.equal(loadWorkspace(cfg)[0].services[0].url, 'https://dev.example.org/rstek/dashly');
+  cfg.dashboards[0].services[0].url = '{{missing}}';
+  assert.throws(() => loadWorkspace(cfg), /unknown variable/);
+  cfg.dashboards[0].services[0].url = '{{scheme}}:alert(1)';
+  cfg.variables.scheme = 'javascript';
+  assert.throws(() => loadWorkspace(cfg), /HTTP/);
+});

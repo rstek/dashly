@@ -1,6 +1,9 @@
 <script>
   import { filterCatalog } from './filter.js';
-  let { catalog, error, source, isDemo } = $props();
+  let { catalog, error, source, isDemo, catalogs, current, switchTo, preview = false } = $props();
+  import Palette from './Palette.svelte';
+  import Health from './Health.svelte';
+  let palette = $state();
   let dialog;
   let editor;
   let json = $state('');
@@ -62,7 +65,12 @@
   }
 
   function shortcutKey(event) {
-    if (dialog.open) return;
+    if (preview || dialog.open || palette.open) return;
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      palette.showModal();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       input.focus();
@@ -91,7 +99,15 @@
 
 <svelte:head><title>{dashboard.title}</title></svelte:head>
 <svelte:window onkeydown={shortcutKey} />
-<div class="app">
+<Palette bind:dialog={palette} {services} {catalogs} {switchTo} {views} {apply} {showConfig} />
+<div
+  class="app"
+  class:compact={dashboard.density === 'compact'}
+  data-theme={dashboard.theme}
+  data-layout={dashboard.layout}
+  style:--accent={dashboard.accent}
+  style:--columns={dashboard.columns || 3}
+>
   <header class="app-bar">
     <div class="brand">
       <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">
@@ -107,6 +123,15 @@
       <h1>{dashboard.title}</h1>
       {#if dashboard.badge}<span class="badge">{dashboard.badge}</span>{/if}
     </div>
+    {#if catalogs.length > 1}
+      <select
+        aria-label="Dashboard"
+        value={current}
+        onchange={(event) => switchTo(Number(event.currentTarget.value))}
+      >
+        {#each catalogs as item, i}<option value={i}>{item.dashboard.title}</option>{/each}
+      </select>
+    {/if}
     <div class="search-box">
       <svg
         width="20"
@@ -126,9 +151,16 @@
       />
       <kbd>{shortcut}</kbd>
     </div>
-    <button class="config-open" aria-haspopup="dialog" onclick={showConfig}>
-      <span aria-hidden="true">{'{}'}</span> View config
-    </button>
+    {#if !preview}
+      <button
+        class="commands"
+        title="Commands (Ctrl or Cmd + Shift + K)"
+        onclick={() => palette.showModal()}>Commands</button
+      >
+      <button class="config-open" aria-haspopup="dialog" onclick={showConfig}>
+        <span aria-hidden="true">{'{}'}</span> View config
+      </button>
+    {/if}
   </header>
   <dialog bind:this={dialog} aria-labelledby="config-heading" onclose={() => (json = '')}>
     <div class="config-head">
@@ -251,7 +283,11 @@
                         .join('')
                         .toUpperCase()}</span
                   >
-                  <span class="card-title">{service.name}</span>
+                  <span class="card-title"
+                    >{service.name}{#if service.health && !preview}<Health
+                        url={service.health}
+                      />{/if}</span
+                  >
                   {#if service.description}<span class="card-desc">{service.description}</span>{/if}
                   <span class="card-meta"
                     ><span>{service.environment.name}</span><span
@@ -325,6 +361,10 @@
     overflow-wrap: anywhere;
   }
   .app {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    container-type: inline-size;
     max-width: 1600px;
     margin: auto;
   }
@@ -343,6 +383,7 @@
   .app-bar {
     padding: 22px 3%;
     justify-content: space-between;
+    flex-wrap: wrap;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
@@ -701,7 +742,80 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  @media (max-width: 800px) {
+  select {
+    font: inherit;
+    background: var(--surface);
+    color: inherit;
+    padding: 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-width: 100%;
+  }
+  .commands {
+    color: var(--text-muted);
+  }
+  .app[data-theme='dark'] {
+    --bg: #101827;
+    --surface: #1c293c;
+    --text: #f2f6ff;
+    --text-muted: #c1cee0;
+    --border: #394965;
+    --accent: #739eff;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    .app[data-theme='system'] {
+      --bg: #101827;
+      --surface: #1c293c;
+      --text: #f2f6ff;
+      --text-muted: #c1cee0;
+      --border: #394965;
+      --accent: #739eff;
+      color-scheme: dark;
+    }
+  }
+  .app[data-layout='list'] .services-grid {
+    grid-template-columns: 1fr;
+  }
+  .app[data-layout='columns'] .services-grid {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+  .compact .card-link {
+    padding: 10px;
+    gap: 7px;
+  }
+  .compact .card-copy {
+    top: 8px;
+  }
+  .compact .card-meta {
+    margin: 0;
+    padding-top: 6px;
+  }
+  .compact .services-grid {
+    gap: 8px;
+  }
+  @container (min-width:860px) {
+    .app[data-layout='list'] .card-link {
+      display: flex;
+      padding-right: 50px;
+    }
+    .app[data-layout='list'] .card-meta {
+      margin: 0 0 0 auto;
+      padding: 0;
+      border: 0;
+      max-width: 45%;
+    }
+    .app[data-layout='list'] .card-title {
+      padding: 0;
+    }
+    .app[data-layout='list'] .card-icon {
+      flex: none;
+    }
+  }
+  @container (max-width: 800px) {
+    .app[data-layout='columns'] .services-grid {
+      grid-template-columns: 1fr;
+    }
     .app-bar {
       flex-wrap: wrap;
     }

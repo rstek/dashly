@@ -1,0 +1,207 @@
+{
+  "variables": {
+    "host": "github.com"
+  },
+  "dashboards": [
+    {
+      "dashboard": {
+        "title": "Engineering",
+        "environmentLabel": "Workspace",
+        "groupLabel": "Categories",
+        "serviceLabel": "Resources",
+        "badge": "Team",
+        "subtitle": "Development, infrastructure and reference links.",
+        "footer": "",
+        "layout": "columns",
+        "columns": 3
+      },
+      "environments": [
+        {
+          "id": "project",
+          "name": "Project"
+        },
+        {
+          "id": "tooling",
+          "name": "Tooling"
+        }
+      ],
+      "groups": [
+        {
+          "id": "development",
+          "name": "Development",
+          "color": "#2563eb",
+          "environment": "project"
+        },
+        {
+          "id": "infrastructure",
+          "name": "Infrastructure",
+          "color": "#078568",
+          "environment": "project"
+        },
+        {
+          "id": "reference",
+          "name": "Reference",
+          "color": "#9251cc",
+          "environment": "project"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dashly",
+          "description": "Source code and release history",
+          "url": "https://{{host}}/rstek/dashly",
+          "environment": "project",
+          "group": "development",
+          "tags": ["essential"],
+          "health": "/index.html"
+        },
+        {
+          "name": "Svelte",
+          "description": "Component API and tutorials",
+          "url": "https://svelte.dev/docs",
+          "environment": "tooling",
+          "group": "development",
+          "tags": []
+        },
+        {
+          "name": "Vite",
+          "description": "Build options and plugins",
+          "url": "https://vite.dev/guide/",
+          "environment": "tooling",
+          "group": "development",
+          "tags": []
+        },
+        {
+          "name": "Docker Hub",
+          "description": "Dashly container images",
+          "url": "https://hub.docker.com/r/rstek/dashly",
+          "environment": "project",
+          "group": "infrastructure",
+          "tags": ["essential"]
+        },
+        {
+          "name": "Caddy",
+          "description": "Web server configuration",
+          "url": "https://caddyserver.com/docs/",
+          "environment": "tooling",
+          "group": "infrastructure",
+          "tags": []
+        },
+        {
+          "name": "Bun",
+          "description": "Runtime and package manager",
+          "url": "https://bun.sh/docs",
+          "environment": "tooling",
+          "group": "infrastructure",
+          "tags": []
+        },
+        {
+          "name": "Configuration",
+          "description": "Set up your first dashboard",
+          "url": "https://github.com/rstek/dashly#configuration",
+          "environment": "project",
+          "group": "reference",
+          "tags": ["essential"]
+        },
+        {
+          "name": "MDN Web Docs",
+          "description": "Browser APIs and compatibility",
+          "url": "https://developer.mozilla.org",
+          "environment": "tooling",
+          "group": "reference",
+          "tags": []
+        },
+        {
+          "name": "Web accessibility",
+          "description": "Standards and practical guidance",
+          "url": "https://www.w3.org/WAI/",
+          "environment": "tooling",
+          "group": "reference",
+          "tags": []
+        }
+      ],
+      "views": [
+        {
+          "name": "Essentials",
+          "query": "essential"
+        },
+        {
+          "name": "Tooling resources",
+          "environment": "tooling"
+        }
+      ]
+    },
+    {
+      "dashboard": {
+        "title": "Study desk",
+        "environmentLabel": "Location",
+        "groupLabel": "Subjects",
+        "serviceLabel": "Lessons",
+        "theme": "dark",
+        "layout": "list",
+        "density": "compact",
+        "accent": "#6544cc"
+      },
+      "environments": [
+        {
+          "id": "class",
+          "name": "Class"
+        },
+        {
+          "id": "home",
+          "name": "Home"
+        }
+      ],
+      "groups": [
+        {
+          "id": "math",
+          "name": "Math",
+          "color": "#008674",
+          "environment": "class"
+        },
+        {
+          "id": "science",
+          "name": "Science",
+          "color": "#483fea",
+          "environment": "class"
+        }
+      ],
+      "services": [
+        {
+          "name": "Algebra",
+          "description": "Practice equations",
+          "url": "https://www.khanacademy.org/math/algebra",
+          "environment": "class",
+          "group": "math",
+          "tags": ["essential"]
+        },
+        {
+          "name": "Graphing",
+          "description": "Plot a function",
+          "url": "https://www.desmos.com/calculator",
+          "environment": "home",
+          "group": "math",
+          "tags": []
+        },
+        {
+          "name": "Space",
+          "description": "Explore the solar system",
+          "url": "https://science.nasa.gov/solar-system/",
+          "environment": "home",
+          "group": "science",
+          "tags": ["essential"]
+        }
+      ],
+      "views": [
+        {
+          "name": "Required reading",
+          "query": "essential"
+        },
+        {
+          "name": "Home lessons",
+          "environment": "home"
+        }
+      ]
+    }
+  ]
+}

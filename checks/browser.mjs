@@ -55,7 +55,7 @@ async function checkExample(name) {
       []
     );
     await page.keyboard.press('Escape');
-    await page.locator('dialog').waitFor({ state: 'hidden' });
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' });
     await page.locator('aside nav:first-child button').first().click();
     assert.equal(
       await cards.count(),
@@ -93,7 +93,7 @@ async function checkExample(name) {
     data
   );
   await page.keyboard.press('Escape');
-  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('input[type=search]').inputValue(), 'essential');
   await page.keyboard.press('Escape');
   await page.locator('.card-copy').first().click();
