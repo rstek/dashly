@@ -45,6 +45,17 @@ async function checkExample(name) {
     );
     assert.deepEqual(violations, []);
     assert.equal(await cards.count(), data.services.length);
+    await page.locator('.config-open').click();
+    const json = page.locator('dialog textarea');
+    assert.equal(await json.isEditable(), false);
+    assert.deepEqual(JSON.parse(await json.inputValue()), data);
+    assert.equal(await page.locator('dialog h2').innerText(), 'config.json');
+    assert.deepEqual(
+      await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id)),
+      []
+    );
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({ state: 'hidden' });
     await page.locator('aside nav:first-child button').first().click();
     assert.equal(
       await cards.count(),
@@ -70,6 +81,21 @@ async function checkExample(name) {
     assert.equal(await cards.count(), data.services.length);
   }
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: null }));
+  await page.locator('input[type=search]').fill('essential');
+  await page.locator('.config-open').click();
+  await page.locator('dialog .copy').click();
+  assert.deepEqual(
+    JSON.parse(
+      await page
+        .locator('textarea')
+        .evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd))
+    ),
+    data
+  );
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('input[type=search]').inputValue(), 'essential');
+  await page.keyboard.press('Escape');
   await page.locator('.card-copy').first().click();
   assert.equal(await page.locator('label input').inputValue(), new URL(data.services[0].url).href);
   console.log(name, 'passed');
@@ -81,6 +107,12 @@ try {
     await page.reload();
     await page.locator('article').first().waitFor();
     assert.equal(await page.locator('.error').count(), data ? 1 : 0);
+    await page.locator('.config-open').click();
+    assert.equal(await page.locator('dialog h2').innerText(), 'Built-in demo');
+    assert.deepEqual(
+      JSON.parse(await page.locator('textarea').inputValue()),
+      JSON.parse(readFileSync('examples/engineering.json', 'utf8'))
+    );
   }
   assert.deepEqual(errors, []);
 } finally {

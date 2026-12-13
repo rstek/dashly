@@ -21,6 +21,12 @@ Configuration is loaded from `config.json` at runtime (no rebuild needed).
 
 Start with [engineering](examples/engineering.json), [education](examples/education.json) or [personal bookmarks](examples/personal.json). Copy one to `config.json` in the project root for development, or mount it with Docker. All three use the same build. A missing file shows the engineering demo. Invalid files show an error and a retry button above the demo.
 
+### View the active configuration
+
+Choose **View config** in the header to inspect the full JSON used on this page load. **Copy JSON** copies a formatted version, including entries hidden by filters. If clipboard access is blocked, use your device’s Copy command on the selected text. Press Escape to return to the same search and filters.
+
+The dialog is read-only. It shows **Built-in demo** when the file is missing or invalid. To change the dashboard, edit the mounted `config.json` and refresh. Anyone who can open the dashboard can read its configuration. Keep credentials and private tokens out of it.
+
 ### Example
 
 ```json

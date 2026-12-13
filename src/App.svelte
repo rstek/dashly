@@ -1,6 +1,28 @@
 <script>
   import { filterCatalog } from './filter.js';
-  let { catalog, error } = $props();
+  let { catalog, error, source, isDemo } = $props();
+  let dialog;
+  let editor;
+  let json = $state('');
+  let message = $state('');
+
+  function showConfig() {
+    json = JSON.stringify(source, null, 2);
+    message = '';
+    dialog.showModal();
+    editor.scrollTop = 0;
+  }
+
+  async function copyConfig() {
+    try {
+      await navigator.clipboard.writeText(json);
+      message = 'JSON copied';
+    } catch {
+      editor.focus();
+      editor.select();
+      message = 'JSON selected. Use your device’s Copy command.';
+    }
+  }
   let { dashboard, environments, views, services } = $derived(catalog);
   let label = $derived(dashboard.serviceLabel || 'Services');
   let groupLabel = $derived(dashboard.groupLabel || 'Groups');
@@ -40,6 +62,7 @@
   }
 
   function shortcutKey(event) {
+    if (dialog.open) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       input.focus();
@@ -103,7 +126,26 @@
       />
       <kbd>{shortcut}</kbd>
     </div>
+    <button class="config-open" aria-haspopup="dialog" onclick={showConfig}>
+      <span aria-hidden="true">{'{}'}</span> View config
+    </button>
   </header>
+  <dialog bind:this={dialog} aria-labelledby="config-heading" onclose={() => (json = '')}>
+    <div class="config-head">
+      <div>
+        <h2 id="config-heading">{isDemo ? 'Built-in demo' : 'config.json'}</h2>
+        <p>Active configuration · Read only</p>
+      </div>
+      <button class="close" aria-label="Close configuration" onclick={() => dialog.close()}
+        >✕</button
+      >
+    </div>
+    <textarea bind:this={editor} readonly aria-label="Configuration JSON" value={json}></textarea>
+    <div class="config-actions">
+      <span role="status">{message}</span>
+      <button class="copy" onclick={copyConfig}>Copy JSON</button>
+    </div>
+  </dialog>
   {#if error}<div class="error" role="alert">
       Couldn’t load config.json. {error} Showing the demo.
       <button onclick={() => location.reload()}>Retry</button>
@@ -338,7 +380,72 @@
     color: #184eb8;
     background: #e7efff;
   }
+  .config-open {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    flex: none;
+  }
+  .config-open span {
+    font: bold 16px monospace;
+    color: var(--accent);
+  }
+  dialog {
+    width: min(800px, 94vw);
+    max-width: 94vw;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 20px 70px #11224140;
+  }
+  dialog::backdrop {
+    background: #0b1c3880;
+  }
+  .config-head,
+  .config-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+  .config-head h2 {
+    margin: 0;
+    color: var(--text);
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    height: 58vh;
+    resize: none;
+    border: none;
+    outline-offset: -4px;
+    margin: 0;
+    padding: 20px;
+    max-height: 58dvh;
+    overflow: auto;
+    background: #122137;
+    color: #e0edff;
+    font:
+      14px/1.6 ui-monospace,
+      monospace;
+    white-space: pre-wrap;
+    tab-size: 2;
+  }
+  .copy {
+    background: var(--accent);
+    color: white;
+    flex: none;
+  }
+  .copy:hover {
+    background: #18449e;
+    color: white;
+  }
   .search-box {
+    margin-left: auto;
     width: min(440px, 45%);
     flex: none;
     border: 1px solid var(--border);
@@ -595,8 +702,14 @@
     clip-path: inset(50%);
   }
   @media (max-width: 800px) {
-    .workspace,
     .app-bar {
+      flex-wrap: wrap;
+    }
+    .search-box {
+      order: 3;
+      margin-left: 0;
+    }
+    .workspace {
       display: block;
     }
     .app-bar,
@@ -606,7 +719,7 @@
     }
     .search-box {
       width: 100%;
-      margin-top: 16px;
+      margin-top: 0;
     }
     aside {
       width: 100%;
