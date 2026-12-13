@@ -1,5 +1,6 @@
 services:
   dashly:
+    image: rstek/dashly:0.1.3
     build: .
     environment:
       NO_PROXY: storage
@@ -11,11 +12,13 @@ services:
     depends_on:
       - storage
   storage:
+    image: rstek/dashly:0.1.3-storage
     build:
       context: .
       dockerfile: storage/Dockerfile
     environment:
-      DASHLY_TOKEN: ${DASHLY_TOKEN:?Set a random write token of at least 24 characters}
+      DASHLY_MODE: ${DASHLY_MODE:-readonly}
+      DASHLY_TOKEN: ${DASHLY_TOKEN:-}
     volumes:
       - ./config.json:/seed/config.json:ro
       - dashly-data:/data

@@ -14,7 +14,11 @@ async function readConfig() {
       });
       if (!result.ok) throw new Error('Storage unavailable');
       const { config, ...storage } = await result.json();
-      return { source: config, catalogs: loadWorkspace(config), storage };
+      if (storage.mode !== 'readonly') {
+        if (!['open', 'protected'].includes(storage.mode))
+          throw new Error('Unsupported storage mode');
+        return { source: config, catalogs: loadWorkspace(config), storage };
+      }
     } catch {
       fallback = true;
     }

@@ -184,7 +184,14 @@ try {
   await page.getByText('Reset', { exact: true }).click();
   const seedConfig = structuredClone(data);
   seedConfig.dashboards[0].dashboard.title = 'Edited seed';
-  const record = { config: data, seedConfig, drift: 'changed', edited: true, etag: '"old"' };
+  const record = {
+    mode: 'protected',
+    config: data,
+    seedConfig,
+    drift: 'changed',
+    edited: true,
+    etag: '"old"',
+  };
   await page.route('**/config.json', (r) =>
     r.fulfill({ json: seedConfig, headers: { 'X-Dashly-Storage': 'sqlite' } })
   );
@@ -212,6 +219,25 @@ try {
   assert.equal(await modal.getByLabel('Write token').inputValue(), '');
   await page.keyboard.press('Escape');
   assert.deepEqual(JSON.parse(await draft.inputValue()), seedConfig);
+  assert.equal(request.headers().authorization, 'Bearer browser-test');
+  record.mode = 'open';
+  record.drift = 'none';
+  await page.getByText('Reset', { exact: true }).click();
+  await page.reload();
+  await page.locator('.config-open').click();
+  await page.getByText('Edit config').click();
+  await page.getByText('Save to SQLite', { exact: true }).click();
+  assert.equal(await modal.getByLabel('Write token').count(), 0);
+  await modal.getByText('Confirm save').click();
+  await modal.getByText(/Download your draft/).waitFor();
+  assert.equal(request.headers().authorization, undefined);
+  record.mode = 'readonly';
+  await page.reload();
+  await page.getByRole('heading', { name: 'Edited seed' }).waitFor();
+  await page.locator('.config-open').click();
+  await page.getByText('Edit config').click();
+  await draft.waitFor();
+  assert.equal(await page.getByText('Save to SQLite', { exact: true }).count(), 0);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -18,8 +18,23 @@ function canonical(value) {
 const fingerprint = (value) => digest(JSON.stringify(canonical(value))).toString('hex');
 const limit = 2 * 1024 * 1024;
 
-export function createStorage({ file, seed, token }) {
-  if (!token || token.length < 24) throw new Error('DASHLY_TOKEN requires at least 24 characters');
+export function createStorage({ file, seed, token, mode = 'readonly' }) {
+  if (!['readonly', 'open', 'protected'].includes(mode))
+    throw new Error('DASHLY_MODE must be readonly, open or protected');
+  if (mode === 'readonly') {
+    // The browser reads the mounted file directly. Never open or initialize SQLite.
+    return createServer((req, res) => {
+      const status = req.url !== '/storage.json' ? 404 : req.method === 'GET' ? 200 : 405;
+      res.writeHead(status, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        Allow: 'GET',
+      });
+      res.end(JSON.stringify({ mode }));
+    });
+  }
+  if (mode === 'protected' && (!token || token.trim().length < 24))
+    throw new Error('DASHLY_TOKEN requires at least 24 characters');
   const db = new DatabaseSync(file);
   db.exec(
     'CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, baseline TEXT NOT NULL, revision INTEGER NOT NULL)'
@@ -63,10 +78,13 @@ export function createStorage({ file, seed, token }) {
     try {
       if (req.url !== '/storage.json') return reply(404, 'Unknown path');
       if (req.method === 'GET') {
-        return reply(200, snapshot());
+        return reply(200, { mode, ...snapshot() });
       }
       if (req.method !== 'PUT') return reply(405, 'Unsupported method');
-      if (!timingSafeEqual(digest(req.headers.authorization || ''), digest('Bearer ' + token)))
+      if (
+        mode === 'protected' &&
+        !timingSafeEqual(digest(req.headers.authorization || ''), digest('Bearer ' + token))
+      )
         return reply(403, 'Invalid write token');
       const chunks = [];
       let length = 0;

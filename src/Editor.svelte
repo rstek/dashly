@@ -12,6 +12,7 @@
   let issue = $state('');
   let notice = $state('');
   let fileInput;
+  let needsToken = $derived(storage?.mode === 'protected');
   let token = $state('');
   let reviewed = $state(false);
   let page = $state('JSON');
@@ -71,7 +72,7 @@
   let busy = $state(false);
   let saved = $state(false);
   async function save() {
-    if (busy || !token || issue) return;
+    if (busy || (needsToken && !token) || issue) return;
     busy = true;
     try {
       const response = await fetch('/storage.json', {
@@ -79,7 +80,7 @@
         redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + token,
+          ...(needsToken ? { Authorization: 'Bearer ' + token } : {}),
           'If-Match': storage.etag,
           'X-Accept-Seed': reviewed ? 'reviewed' : 'no',
         },
@@ -328,7 +329,9 @@
       <p class="hint" role="status">
         {status ||
           (storage
-            ? 'Shared workspace · Review before saving.'
+            ? needsToken
+              ? 'Protected workspace · Write token required on save.'
+              : 'Open workspace · Anyone with access can save.'
             : 'Local draft · Import Dashly JSON or HTML bookmarks. Download to keep your changes.')}{#if backup}<button
             onclick={undo}>Undo replacement</button
           >{/if}
@@ -387,18 +390,19 @@
           save();
         }}
       >
-        <label
-          >Write token<input
-            type="password"
-            placeholder="Enter your write token"
-            autocomplete="off"
-            bind:value={token}
-          /></label
-        >
+        {#if needsToken}<label
+            >Write token<input
+              type="password"
+              placeholder="Enter your write token"
+              autocomplete="off"
+              bind:value={token}
+            /></label
+          >
+        {:else}<p>Open mode · Anyone with access can save changes.</p>{/if}
         {#if fault}<p role="alert">{fault}</p>{/if}
         <footer>
           <button type="button" disabled={busy} onclick={() => dialog.close()}>Cancel</button>
-          <button type="submit" class="primary" disabled={!token || busy}
+          <button type="submit" class="primary" disabled={(needsToken && !token) || busy}
             >{busy ? 'Saving…' : 'Confirm save'}</button
           >
         </footer>
