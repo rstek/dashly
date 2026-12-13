@@ -139,9 +139,19 @@ try {
   await page.setViewportSize({ width: 320, height: 820 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await audit();
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await page.getByRole('button', { name: 'dark', exact: true }).click();
+  await page.getByRole('button', { name: 'list', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.locator('[data-theme=dark][data-layout=list]').waitFor();
+  await audit();
+  await page.getByText('← Edit').click();
+  assert.equal(JSON.parse(await draft.inputValue()).dashboards[0].dashboard.layout, 'list');
   await draft.fill('{');
   assert.ok(await page.getByText('Download JSON').isDisabled());
-  assert.equal(await page.locator('h1').innerText(), 'Engineering');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  assert.equal(await page.locator('.preview h1').innerText(), 'Engineering');
+  await page.getByText('← Edit').click();
   await draft.fill(
     JSON.stringify({
       ...data.dashboards[0],
@@ -149,9 +159,12 @@ try {
       dashboard: { title: 'Preview' },
     })
   );
-  assert.equal(await page.locator('h1').innerText(), 'Preview');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  assert.equal(await page.locator('.preview h1').innerText(), 'Preview');
   await page.getByText('Reset', { exact: true }).click();
   assert.deepEqual(JSON.parse(await draft.inputValue()), data);
+  await page.getByText('Undo replacement').click();
+  assert.equal(JSON.parse(await draft.inputValue()).dashboard.title, 'Preview');
   await page.locator('input[type=file]').setInputFiles({
     name: 'links.html',
     mimeType: 'text/html',
@@ -167,6 +180,38 @@ try {
   assert.equal(file.services[0].name, 'Example');
   await page.locator('input[type=file]').setInputFiles('examples/personal.json');
   await page.getByRole('heading', { name: 'Home base' }).waitFor();
+
+  await page.getByText('Reset', { exact: true }).click();
+  const seedConfig = structuredClone(data);
+  seedConfig.dashboards[0].dashboard.title = 'Edited seed';
+  const record = { config: data, seedConfig, drift: 'changed', edited: true, etag: '"old"' };
+  await page.route('**/config.json', (r) =>
+    r.fulfill({ json: seedConfig, headers: { 'X-Dashly-Storage': 'sqlite' } })
+  );
+  let request;
+  await page.route('**/storage.json', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: record });
+    request = r.request();
+    return r.fulfill({ status: 412 });
+  });
+  await page.reload();
+  await page.addScriptTag({ path: axe });
+  await page.getByRole('button', { name: 'Review changes' }).click();
+  const modal = page.locator('dialog[open]');
+  await modal.getByText('dashboards[0].dashboard.title').waitFor();
+  await audit();
+  await modal.getByText('Load seed into draft').click();
+  assert.deepEqual(JSON.parse(await draft.inputValue()), seedConfig);
+  await page.getByText('Save to SQLite', { exact: true }).click();
+  await modal.getByLabel('Write token').fill('browser-test');
+  await audit();
+  await modal.getByText('Confirm save').click();
+  await modal.getByText(/Download your draft/).waitFor();
+  assert.equal(request.headers()['if-match'], record.etag);
+  assert.equal(request.headers()['x-accept-seed'], 'reviewed');
+  assert.equal(await modal.getByLabel('Write token').inputValue(), '');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(JSON.parse(await draft.inputValue()), seedConfig);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

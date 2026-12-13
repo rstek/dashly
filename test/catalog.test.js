@@ -115,3 +115,15 @@ test('workspace variables respect environment overrides and validate expanded UR
   cfg.variables.scheme = 'javascript';
   assert.throws(() => loadWorkspace(cfg), /HTTP/);
 });
+
+import { changes } from '../src/changes.js';
+test('comparison lists additions, removals and changed array entries, ignoring key order', () => {
+  const from = { a: [{ name: 'One' }], b: 0, blank: null };
+  const to = { b: 0, a: [{ name: 'Two' }, false], newKey: '' };
+  assert.deepEqual(changes(from, to), [
+    { path: 'a[0].name', previous: 'One', next: 'Two' },
+    { path: 'a[1]', previous: undefined, next: false },
+    { path: 'blank', previous: null, next: undefined },
+    { path: 'newKey', previous: undefined, next: '' },
+  ]);
+});

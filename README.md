@@ -14,6 +14,8 @@ Note: I did not google the name "Dashly", so I did not realise that there are ot
 - Multiple dashboards, themes, layouts, command palette and optional health checks
 - Static Docker deployment or optional SQLite with seed drift detection
 
+[Feature inventory and UX review](FEATURES.md)
+
 ![Dashly](./screenshot.png)
 
 
@@ -29,13 +31,15 @@ Choose **View config** in the header to inspect the full JSON used on this page 
 
 ### Edit, import and export
 
-From **View config**, choose **Edit config**. Changes appear in the live preview. If a draft becomes invalid, the preview keeps the last valid state and download and save are disabled. **Reset** restores the configuration loaded when the editor opened.
+From **View config**, choose **Edit config**. Changes appear in the live preview. If a draft becomes invalid, the preview keeps the last valid state and download and save are disabled. **Reset** restores the configuration loaded when the editor opened. **Undo replacement** restores the previous draft after a reset, import, seed load or format. It keeps one step.
+
+**Appearance** edits presentation settings in the selected dashboard’s JSON. Use **JSON** to inspect the result or change links and groups. On a phone, choose **Preview** to check the full layout, then **Edit** to return.
 
 **Import** replaces the draft with Dashly JSON or an HTML bookmark export. HTML folders are flattened into one collection and only HTTP(S) links are imported. **Download JSON** exports the entire workspace. With static hosting, replace the mounted file and refresh to apply the download. Anyone with dashboard access can read the configuration. Keep credentials and private tokens out of it.
 
 ### Multiple dashboards and presentation
 
-[workspace.json](examples/workspace.json) runs two dashboards from one file. Use the existing single dashboard format or put complete configurations inside a top-level `dashboards` array. Use the dashboard selector or **Commands** (Ctrl/Cmd + Shift + K) to switch. Type to filter, use the arrow keys to navigate, and press Enter to open a service or apply a view. Ctrl/Cmd + K still focuses inline search.
+[workspace.json](examples/workspace.json) runs two dashboards from one file. Use the existing single dashboard format or put complete configurations inside a top-level `dashboards` array. Choose the dashboard title or **Commands** (Ctrl/Cmd + Shift + K) to switch. Type to filter, use the arrow keys to navigate, and press Enter to open a service or apply a view. Ctrl/Cmd + K still focuses inline search.
 
 | Optional dashboard field | Values | Default |
 | --- | --- | --- |
@@ -47,7 +51,7 @@ From **View config**, choose **Edit config**. Changes appear in the live preview
 
 Define `variables` as a map of string values alongside `dashboards`, alongside `services`, or inside an environment. The most specific value wins. Use `{{host}}` in service URLs, descriptions or health URLs. Substitution runs once before URL validation. The editor preserves the placeholders.
 
-A service may opt into a browser health check with `"health": "/ready"`. The browser makes a HEAD request without credentials when the card appears or its endpoint changes. Success shows **Online**. Other responses show the HTTP status. Timeouts after five seconds, network errors and cross-origin restrictions show **Unknown**. Use trusted endpoints that support HEAD and allow your dashboard origin. Checks are disabled in the editor preview.
+A service may opt into a browser health check with `"health": "/ready"`. The browser makes a HEAD request without credentials when the card appears or its endpoint changes. Success shows **Online**. Other responses show the HTTP status. Timeouts after five seconds, network errors and cross-origin restrictions show **Unknown**. Use trusted endpoints that support HEAD and allow your dashboard origin. Use the refresh button next to the environments to repeat visible checks. Checks are disabled in the editor preview.
 
 ### Example
 
@@ -160,14 +164,14 @@ export DASHLY_TOKEN="$(openssl rand -hex 32)"
 docker compose -f compose.sqlite.yaml up -d --build
 ```
 
-Open [localhost:8090](http://localhost:8090). Store the generated token in a secret manager and supply it when recreating the service. In **Edit config**, enter the token and choose **Save to SQLite**. The token grants write access to every dashboard. Use HTTPS and access controls before exposing this service to other users. Reads are public. The storage container runs as UID 1000 and needs read access to the seed. Use hex group colors for server validation. The seed and each write are limited to 2 MiB.
+Open [localhost:8090](http://localhost:8090). Store the generated token in a secret manager and supply it when recreating the service. In **Edit config**, choose **Save to SQLite**, review the field changes, enter the write token and choose **Confirm save**. The token grants write access to every dashboard. Use HTTPS and access controls before exposing this service to other users. Reads are public. The storage container runs as UID 1000 and needs read access to the seed. Use hex group colors for server validation. The seed and each write are limited to 2 MiB.
 
 | Event | Result |
 | --- | --- |
 | First read with an empty database | A valid `config.json` seeds the workspace in the `dashly-data` volume. |
 | Normal save | SQLite becomes the active configuration. The mounted file stays untouched. |
 | File changes | Dashly compares a SHA-256 digest on load and before writes. Formatting and object key order are ignored. Array order matters. |
-| Both sources change | **Review changes** shows the stored draft and the new seed. Keep the draft, merge manually or load the seed. Explicitly accept the baseline before saving. |
+| Both sources change | **Review changes** compares SQLite with the new seed by field path. Choose **Keep draft** or **Load seed into draft**. Edit further if needed. Confirming the next save accepts the new seed baseline. Array entries are compared by position. |
 | Another editor saves first | The stale write is rejected. Download the draft before refreshing to compare edits. |
 | Missing or invalid seed | Existing SQLite data remains readable. Writes pause until the seed is repaired. |
 | Storage unavailable | Dashly falls back to the mounted JSON with a warning and no database saves. Retry after recovery. If neither source loads, the built-in demo appears. |

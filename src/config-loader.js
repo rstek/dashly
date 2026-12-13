@@ -78,7 +78,8 @@ export function loadConfig(config, shared = {}) {
     );
   }
   check(
-    dashboard.accent === undefined || /^#[a-f0-9]{6}$/i.test(dashboard.accent),
+    dashboard.accent === undefined ||
+      (typeof dashboard.accent === 'string' && /^#[a-f0-9]{6}$/i.test(dashboard.accent)),
     'dashboard.accent must be #RRGGBB'
   );
   check(

@@ -12,12 +12,29 @@
     edit,
     preview = false,
   } = $props();
+  import Icon from './Icon.svelte';
   import Palette from './Palette.svelte';
   import Health from './Health.svelte';
   let palette = $state();
   let dialog;
   let editor;
   let json = $state('');
+  let healthRun = $state(0);
+  let checked = $derived(
+    result.sections.some((section) => section.services.some((service) => service.health))
+  );
+  let words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
+  function accentText(hex) {
+    if (!hex) return 'white';
+    const linear = hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const c = parseInt(pair, 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722 > 0.179 ? 'black' : 'white';
+  }
   let message = $state('');
 
   function showConfig() {
@@ -111,15 +128,26 @@
 
 <svelte:head><title>{dashboard.title}</title></svelte:head>
 <svelte:window onkeydown={shortcutKey} />
-<Palette bind:dialog={palette} {services} {catalogs} {switchTo} {views} {apply} {showConfig} />
+
 <div
   class="app"
   class:compact={dashboard.density === 'compact'}
   data-theme={dashboard.theme}
   data-layout={dashboard.layout}
   style:--accent={dashboard.accent}
+  style:--ink={accentText(dashboard.accent)}
   style:--columns={dashboard.columns || 3}
 >
+  {#if !preview}<Palette
+      bind:dialog={palette}
+      {services}
+      {catalogs}
+      {switchTo}
+      {views}
+      {apply}
+      {showConfig}
+      {edit}
+    />{/if}
   <header class="app-bar">
     <div class="brand">
       <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">
@@ -132,18 +160,21 @@
           rx="4"
         />
       </svg>
-      <h1>{dashboard.title}</h1>
+      <div class="switcher">
+        <h1>{dashboard.title}</h1>
+        {#if catalogs.length > 1}
+          <Icon name="down" />
+          <select
+            aria-label="Dashboard"
+            value={current}
+            onchange={(event) => switchTo(Number(event.currentTarget.value))}
+          >
+            {#each catalogs as item, i}<option value={i}>{item.dashboard.title}</option>{/each}
+          </select>
+        {/if}
+      </div>
       {#if dashboard.badge}<span class="badge">{dashboard.badge}</span>{/if}
     </div>
-    {#if catalogs.length > 1}
-      <select
-        aria-label="Dashboard"
-        value={current}
-        onchange={(event) => switchTo(Number(event.currentTarget.value))}
-      >
-        {#each catalogs as item, i}<option value={i}>{item.dashboard.title}</option>{/each}
-      </select>
-    {/if}
     <div class="search-box">
       <svg
         width="20"
@@ -164,31 +195,45 @@
       <kbd>{shortcut}</kbd>
     </div>
     {#if !preview}
-      <button
-        class="commands"
-        title="Commands (Ctrl or Cmd + Shift + K)"
-        onclick={() => palette.showModal()}>Commands</button
-      >
-      <button class="config-open" aria-haspopup="dialog" onclick={showConfig}>
-        <span aria-hidden="true">{'{}'}</span> View config
-      </button>
+      <div class="tools">
+        <button
+          class="commands"
+          aria-label="Commands"
+          aria-haspopup="dialog"
+          title="Commands (Ctrl or Cmd + Shift + K)"
+          onclick={() => palette.showModal()}><Icon name="commands" /><span>Commands</span></button
+        >
+        <button
+          class="config-open"
+          aria-label="View config"
+          title="View config"
+          aria-haspopup="dialog"
+          onclick={showConfig}><Icon name="code" /><span>View config</span></button
+        >
+      </div>
     {/if}
   </header>
   <dialog bind:this={dialog} aria-labelledby="config-heading" onclose={() => (json = '')}>
     <div class="config-head">
       <div>
         <h2 id="config-heading">{isDemo ? 'Built-in demo' : storage ? 'SQLite' : 'config.json'}</h2>
-        <p>Active configuration · Read only{storage?.edited ? ' · Differs from seed' : ''}</p>
+        <p>
+          {catalogs.length}
+          {catalogs.length === 1 ? 'dashboard' : 'dashboards'} · {catalogs.reduce(
+            (sum, c) => sum + c.services.length,
+            0
+          )} links · Read only{storage?.edited ? ' · Differs from seed' : ''}
+        </p>
       </div>
       <button class="close" aria-label="Close configuration" onclick={() => dialog.close()}
-        >✕</button
+        ><Icon name="close" /></button
       >
     </div>
     <textarea bind:this={editor} readonly aria-label="Configuration JSON" value={json}></textarea>
     <div class="config-actions">
       <span role="status">{message}</span>
-      <button onclick={edit}>Edit config</button>
       <button class="copy" onclick={copyConfig}>Copy JSON</button>
+      <button class="primary" onclick={edit}><Icon name="edit" size={16} /> Edit config</button>
     </div>
   </dialog>
   {#if error}<div class="error" role="alert">
@@ -213,7 +258,10 @@
         aria-hidden="true"
         ><rect x="1" y="2" width="16" height="14" rx="2" /><path d="M6 2v14" /></svg
       >
-      <span>Filters</span></button
+      <span>{sidebarOpen ? 'Hide filters' : 'Filters'}</span
+      >{#if !sidebarOpen && group !== 'all'}<small
+          >{result.choices.find((g) => g.id === group)?.name}</small
+        >{/if}</button
     >
 
     <aside class="sidebar" id="filters" hidden={!sidebarOpen}>
@@ -270,6 +318,12 @@
             >
           {/each}
         </nav>
+        {#if checked && !preview}<button
+            class="refresh"
+            title="Recheck visible health endpoints"
+            aria-label="Refresh health checks"
+            onclick={() => healthRun++}><Icon name="refresh" size={16} /></button
+          >{/if}
         <span class="count" role="status"
           >{result.visible} of {services.length} {label.toLowerCase()}</span
         >
@@ -284,6 +338,9 @@
           </h2>
           <div class="services-grid">
             {#each section.services as service}
+              {@const matches = words.length
+                ? service.tags.filter((tag) => words.some((w) => tag.toLowerCase().includes(w)))
+                : []}
               <article class="service-card">
                 <a class="card-link" href={service.url} target="_blank" rel="noopener noreferrer">
                   <span class="card-icon" aria-hidden="true"
@@ -297,11 +354,16 @@
                         .toUpperCase()}</span
                   >
                   <span class="card-title"
-                    >{service.name}{#if service.health && !preview}<Health
-                        url={service.health}
-                      />{/if}</span
+                    >{service.name}{#if service.health && !preview}{#key healthRun}<Health
+                          url={service.health}
+                        />{/key}{/if}</span
                   >
-                  {#if service.description}<span class="card-desc">{service.description}</span>{/if}
+
+                  {#if service.description || matches.length}<span class="card-desc"
+                      >{service.description || ''}{#each matches as tag}<small class="tag"
+                          >#{tag}</small
+                        >{/each}</span
+                    >{/if}
                   <span class="card-meta"
                     ><span>{service.environment.name}</span><span
                       class="card-url"
@@ -311,11 +373,11 @@
                 </a>
                 <button
                   class="card-copy"
-                  title="Copy URL"
+                  title={copied === service ? 'Copied' : 'Copy URL'}
                   aria-label="Copy URL for {service.name} ({service.environment.name})"
                   onclick={() => copy(service)}
                 >
-                  {#if copied === service}✓{:else}<svg
+                  {#if copied === service}<span class="copied">Copied</span>{:else}<svg
                       width="16"
                       height="16"
                       viewBox="0 0 16 16"
@@ -342,7 +404,15 @@
       {:else}
         <div class="empty-state">
           {#if services.length}
-            <h2>No matches</h2>
+            <Icon name="search" size={26} />
+            <h2>No matches{query ? ' for “' + query + '”' : ''}</h2>
+            <p>Try a shorter search or broaden your filters.</p>
+            {#if query}<button
+                onclick={() => {
+                  query = '';
+                  input.focus();
+                }}>Clear search</button
+              >{/if}
             <button class="clear" onclick={() => apply()}>Clear all filters</button>
           {:else}<h2>No {label.toLowerCase()} yet</h2>
             Add entries to services in config.json.{/if}
@@ -394,7 +464,7 @@
     gap: 10px;
   }
   .app-bar {
-    padding: 22px 3%;
+    padding: 16px 2%;
     justify-content: space-between;
     flex-wrap: wrap;
     background: var(--surface);
@@ -442,7 +512,7 @@
     background: var(--surface);
     flex: none;
   }
-  .config-open span {
+  .config-open :global(svg) {
     font: bold 16px monospace;
     color: var(--accent);
   }
@@ -472,6 +542,12 @@
   .config-actions {
     flex-wrap: wrap;
   }
+  .config-actions span {
+    margin-right: auto;
+  }
+  .config-actions {
+    justify-content: flex-end;
+  }
   .config-head h2 {
     margin: 0;
     color: var(--text);
@@ -495,18 +571,18 @@
     white-space: pre-wrap;
     tab-size: 2;
   }
-  .copy {
+  .primary {
     background: var(--accent);
-    color: white;
+    color: var(--ink);
     flex: none;
   }
-  .copy:hover {
+  .primary:hover {
     background: #18449e;
     color: white;
   }
   .search-box {
     margin-left: auto;
-    width: min(440px, 45%);
+    width: min(440px, 35%);
     flex: none;
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -543,7 +619,7 @@
   .toggle {
     grid-column: 1;
     grid-row: 1;
-    margin: 28px 18px 0;
+    margin: 24px 18px 0;
     justify-self: start;
   }
   aside {
@@ -604,7 +680,7 @@
   }
   .content {
     flex: 1;
-    padding: 28px 3% 30px 2%;
+    padding: 24px 2.5% 30px 1.5%;
   }
   .subtitle,
   footer,
@@ -633,7 +709,7 @@
     gap: 3px;
   }
   .toggle {
-    padding: 12px;
+    padding: 8px 12px;
   }
   .env-count {
     font-size: 12px;
@@ -645,13 +721,13 @@
   }
   .env-tabs button[aria-pressed='true'] {
     background: var(--accent);
-    color: white;
+    color: var(--ink);
   }
   .count {
     margin-left: auto;
   }
   section {
-    margin: 30px 0;
+    margin: 24px 0;
   }
   h2 {
     font-size: 18px;
@@ -708,6 +784,12 @@
   .card-meta {
     grid-column: 1/-1;
   }
+  .tag {
+    display: inline-block;
+    margin-left: 6px;
+    color: #234991;
+    background: #e6eeff;
+  }
   .card-desc {
     align-self: start;
   }
@@ -761,6 +843,59 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .switcher {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 6px;
+  }
+  .switcher:focus-within {
+    outline: 3px solid #477cf2;
+    outline-offset: 3px;
+  }
+  .switcher select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .tools {
+    display: flex;
+    gap: 6px;
+  }
+  .refresh {
+    padding: 10px;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .copied {
+    background: #d6faea;
+    color: #07523b;
+    padding: 4px 8px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 4px var(--surface);
+  }
+  .empty-state {
+    text-align: center;
+    border-radius: 14px;
+    padding: 36px 12px;
+    border: 1px dashed var(--border);
+  }
+  .empty-state h2 {
+    justify-content: center;
+    margin: 10px;
+  }
+  .empty-state p {
+    color: var(--text-muted);
+  }
+  .empty-state button {
+    display: inline-flex;
+    margin-top: 12px;
   }
   select {
     font: inherit;
@@ -839,6 +974,43 @@
       flex: none;
     }
   }
+  @container (max-width:1050px) {
+    .tools span {
+      display: none;
+    }
+    .tools button {
+      padding: 10px;
+      border: 1px solid var(--border);
+    }
+    .brand {
+      gap: 8px;
+      max-width: calc(100% - 104px);
+    }
+    .brand h1 {
+      font-size: 20px;
+    }
+  }
+  @container (max-width:530px) {
+    .badge,
+    kbd {
+      display: none;
+    }
+    .brand > svg {
+      width: 24px;
+    }
+    .brand {
+      flex-wrap: nowrap;
+    }
+    .toolbar {
+      gap: 6px;
+    }
+    .env-tabs button {
+      font-size: 13px;
+    }
+    .config-actions span {
+      width: 100%;
+    }
+  }
   @container (max-width: 800px) {
     .app[data-layout='columns'] .services-grid {
       grid-template-columns: 1fr;
@@ -883,7 +1055,7 @@
     }
     .toggle {
       display: flex;
-      margin: 14px 16px 0;
+      margin: 12px 16px 0;
     }
     .count {
       margin-left: 0;

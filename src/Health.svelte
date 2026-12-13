@@ -24,7 +24,15 @@
   });
 </script>
 
-<span class:ok={status === 'Online'}>{status}</span>
+<span
+  title={url +
+    ' · ' +
+    (status === 'Unknown'
+      ? 'No response available. Check connectivity and cross-origin permissions.'
+      : 'Browser HEAD check')}
+  class:failed={status.startsWith('HTTP')}
+  class:ok={status === 'Online'}>{status}</span
+>
 
 <style>
   span {
@@ -35,6 +43,19 @@
     background: #fff0ca;
     padding: 3px 6px;
     border-radius: 6px;
+  }
+  span::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 4px;
+  }
+  .failed {
+    background: #ffe5e5;
+    color: #992527;
   }
   .ok {
     color: #106041;
