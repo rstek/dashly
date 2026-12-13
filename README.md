@@ -1,8 +1,10 @@
 # Dashly
 
-Lightweight, JSON-configurable link organizer with environment and group filtering. Built for non-production use.
+Dashly turns a JSON file into a searchable, self-hosted link dashboard. Run it as a static site or enable shared editing with SQLite.
 
-Note: I did not google the name "Dashly", so I did not realise that there are other services with the same name.
+[GitHub releases](https://github.com/rstek/dashly/releases) · [Docker Hub](https://hub.docker.com/r/rstek/dashly) · [Storage modes](#storage-and-write-access)
+
+![Dashly walkthrough showing search, appearance, save modes and drift review](docs/media/dashly.gif)
 
 ## Features
 
@@ -16,7 +18,11 @@ Note: I did not google the name "Dashly", so I did not realise that there are ot
 
 [Feature inventory and UX review](FEATURES.md)
 
-![Dashly](./screenshot.png)
+### Screenshots
+
+[Desktop dashboard](screenshot.png) · [Mobile](docs/media/mobile.png) · [Dark list](docs/media/dark.png) · [Appearance editor](docs/media/appearance.png)
+
+![Editing appearance alongside a live preview](docs/media/appearance.png)
 
 
 ## Configuration
@@ -153,18 +159,45 @@ services:
       - ./custom.css:/usr/share/caddy/html/custom.css:ro
 ```
 
-## Optional SQLite storage
+## Storage and write access
 
-The normal Docker image is still a static site. For shared edits, use the included Compose file from a checkout. It adds a Node 24 SQLite service behind Caddy. Only the web port is published, bound to localhost.
+The static image reads `config.json` directly. No token, database or extra service is required. Everyone can preview and download drafts. To share changes from the browser, use the Compose setup below.
+
+| `DASHLY_MODE` | Active source | Who can save in Dashly? |
+| --- | --- | --- |
+| `readonly` (default) | Mounted JSON | Nobody. SQLite stays closed. |
+| `open` | SQLite | Anyone who can reach the site. No token required. |
+| `protected` | SQLite | Editors with the shared write token. |
+
+**Use open mode only on a trusted network.** All three modes allow readers to see the entire configuration. A token only protects writes. Use HTTPS and access controls before allowing remote access.
+
+### Quick start with Compose
+
+Download and extract [the setup ZIP](https://github.com/rstek/dashly/releases/download/0.1.3/dashly-0.1.3.zip), or use a checkout. Run these commands in the directory containing `compose.sqlite.yaml`.
 
 ```bash
-# Start with a readable seed if you do not already have one.
 test -f config.json || cp examples/workspace.json config.json
-export DASHLY_TOKEN="$(openssl rand -hex 32)"
-docker compose -f compose.sqlite.yaml up -d --build
+docker compose -f compose.sqlite.yaml pull
+docker compose -f compose.sqlite.yaml up -d --no-build
 ```
 
-Open [localhost:8090](http://localhost:8090). Store the generated token in a secret manager and supply it when recreating the service. In **Edit config**, choose **Save to SQLite**, review the field changes, enter the write token and choose **Confirm save**. The token grants write access to every dashboard. Use HTTPS and access controls before exposing this service to other users. Reads are public. The storage container runs as UID 1000 and needs read access to the seed. Use hex group colors for server validation. The seed and each write are limited to 2 MiB.
+Open [localhost:8090](http://localhost:8090). The default is read-only. To enable shared saves without a token, set the following in a local `.env` file next to the Compose file.
+
+```dotenv
+DASHLY_MODE=open
+```
+
+For protected saves, set `DASHLY_MODE=protected` and supply `DASHLY_TOKEN` through your environment or a secret manager. Generate a random value with `openssl rand -hex 32`. The token must contain at least 24 characters. Keep it out of JSON, source control and screenshots. Setting a token alone does not enable writes.
+
+After changing modes, rerun `docker compose -f compose.sqlite.yaml up -d --no-build` and refresh the browser. Switching to read-only uses the mounted file and preserves the SQLite volume. Returning to a writable mode resumes the saved workspace. Changing the mode on the static web container alone has no effect.
+
+### Save and reconcile
+
+Choose **View config → Edit config → Save to SQLite**. Review the differences and choose **Confirm save**. Only protected mode requests a write token. Both writable modes check the revision and the seed before saving.
+
+[Open save](docs/media/open.png) · [Protected save](docs/media/save.png) · [Seed comparison](docs/media/compare.png)
+
+The storage container runs as UID 1000 and needs read access to the seed. Use hex group colors for server validation. The seed and each write are limited to 2 MiB.
 
 | Event | Result |
 | --- | --- |
@@ -209,6 +242,10 @@ Each example earns one point per passing check. A full score covers this regress
 | Discovery | Environment, group, saved view, multiword tag search | 4 |
 | Recovery | Keyboard search and reset, manual copy when clipboard is unavailable | 2 |
 | Display | No horizontal overflow and no automated axe violations at 320, 390, 820 and 1366 pixels | 2 |
+
+## Releases
+
+A stable Git tag in the form `X.Y.Z` triggers the publishing workflow. First update the package version, lockfile and both pinned image tags in `compose.sqlite.yaml`. Add release notes under `docs/releases/X.Y.Z.md`. The workflow runs tests, pushes the web and storage images to Docker Hub, then publishes a GitHub Release with a setup ZIP, screenshots and GIF. Use matching versioned tags for reproducible deployments.
 
 ## Acknowledgments
 

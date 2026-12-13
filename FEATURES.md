@@ -12,7 +12,7 @@ Review scope is the 0.1.3 branch, starting at 8294829. This is a task walkthroug
 | Configuration | Runtime JSON, custom.css, demo, validation failure and retry, read-only viewer, copy | Compare the loaded document with the displayed source, including hidden services. |
 | Editor | Live JSON validation, last valid preview, formatting, reset, undo replacement, download | Introduce an error. Verify that invalid data cannot be saved or exported. |
 | Imports | Dashly JSON and HTML bookmarks | Import a file, check the result, undo, then download. HTTP(S) bookmarks are flattened. |
-| Persistence | Optional SQLite, first seed, protected save, revision checks, seed comparison and explicit resolution | Compare changed values, choose a draft, verify the write token and test a stale save. |
+| Persistence | Optional SQLite, first seed, open and protected saves, revision checks, seed comparison and explicit resolution | Compare changed values, choose a draft, verify that only protected mode requests a write token and test a stale save. |
 | Recovery | Invalid seed, unavailable database, JSON fallback and retry | Stop the storage service. Verify that the fallback is identified and there is no database write action. |
 | Delivery | Static Docker, optional Compose service, mounted JSON and CSS | See README for the two deployment paths. Both use the same frontend. |
 
@@ -23,7 +23,7 @@ Review scope is the 0.1.3 branch, starting at 8294829. This is a task walkthroug
 | Open a destination | The old palette hid URLs. The mobile header repeated the dashboard title and wrapped over four rows at 390 px. | Grouped commands show the destination. A single title doubles as the switcher. Search matches reveal tags. | On small screens the command and config buttons rely on icons. Link search is scoped to the current dashboard. |
 | Change presentation | Theme, density and layout required JSON knowledge. Mobile preview was below the editor. | Appearance controls edit the underlying JSON. Mobile has a dedicated preview and return action. | Editing service definitions still requires JSON. Custom colors and styles need visual checks. |
 | Recover a draft | Imports and reset replaced unsaved changes without a way back. | Replacement undo, import results and validation feedback make recovery easier. | Only one replacement can be undone. Drafts are not persisted across reloads. |
-| Publish safely | A user had to compare two full documents and confirm a generic prompt. | Source comparisons, a second comparison before saving, a token prompt, and stale-write guidance separate review from publication. | Arrays compare by index. There is no three-way merge, revision history or per-user authorization. |
+| Publish safely | A user had to compare two full documents and confirm a generic prompt. | Source comparisons, a second comparison before saving, a protected-mode token prompt, and stale-write guidance separate review from publication. | Arrays compare by index. There is no three-way merge, revision history or per-user authorization. |
 | Interpret availability | Unknown and HTTP errors looked alike. | Status labels distinguish failure from missing evidence. A refresh control reruns visible checks. | A browser HEAD check cannot prove the service works. CORS and endpoint support affect results. |
 
 ## Evidence and bounds

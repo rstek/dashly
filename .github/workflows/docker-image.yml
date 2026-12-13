@@ -60,7 +60,7 @@ jobs:
             notes="$RUNNER_TEMP/notes.md"
             echo "Docker Hub images for this release are $IMAGE:$VERSION and $IMAGE:$VERSION-storage." > "$notes"
           fi
-          zip -q "dashly-$VERSION.zip" compose.sqlite.yaml storage/storage.caddy examples/*.json README.md FEATURES.md
+          zip -q "dashly-$VERSION.zip" compose.sqlite.yaml storage/storage.caddy examples/*.json README.md FEATURES.md screenshot.png docs/media/*
           if ! gh release view "$VERSION" >/dev/null 2>&1; then
             gh release create "$VERSION" --verify-tag --title "Dashly $VERSION" --notes-file "$notes" --generate-notes --draft
           fi
