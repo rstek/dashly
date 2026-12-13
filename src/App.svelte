@@ -1,6 +1,16 @@
 <script>
   import { filterCatalog } from './filter.js';
-  let { catalog, error, source, isDemo, catalogs, current, switchTo, preview = false } = $props();
+  let {
+    catalog,
+    error,
+    source,
+    isDemo,
+    catalogs,
+    current,
+    switchTo,
+    edit,
+    preview = false,
+  } = $props();
   import Palette from './Palette.svelte';
   import Health from './Health.svelte';
   let palette = $state();
@@ -36,9 +46,10 @@
   let query = $state('');
   let input;
   const narrow = window.matchMedia('(max-width: 800px)');
-  let sidebarOpen = $state(!narrow.matches);
+  let sidebarOpen = $state(false);
   $effect(() => {
-    const resize = () => (sidebarOpen = !narrow.matches);
+    const resize = () => (sidebarOpen = !preview && !narrow.matches);
+    resize();
     narrow.addEventListener('change', resize);
     return () => narrow.removeEventListener('change', resize);
   });
@@ -175,6 +186,7 @@
     <textarea bind:this={editor} readonly aria-label="Configuration JSON" value={json}></textarea>
     <div class="config-actions">
       <span role="status">{message}</span>
+      <button onclick={edit}>Edit config</button>
       <button class="copy" onclick={copyConfig}>Copy JSON</button>
     </div>
   </dialog>
@@ -452,6 +464,9 @@
     padding: 16px 20px;
     font-size: 14px;
     color: var(--text-muted);
+  }
+  .config-actions {
+    flex-wrap: wrap;
   }
   .config-head h2 {
     margin: 0;

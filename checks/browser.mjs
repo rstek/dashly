@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import process from 'node:process';
 
 const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -114,6 +115,46 @@ try {
       JSON.parse(readFileSync('examples/engineering.json', 'utf8'))
     );
   }
+  data = JSON.parse(readFileSync('examples/workspace.json', 'utf8'));
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.reload();
+  await page.getByText('Online', { exact: true }).waitFor();
+  await page.keyboard.press('Control+Shift+k');
+  await page.keyboard.type('study');
+  await page.keyboard.press('Enter');
+  await page.locator('[data-theme=dark]').waitFor();
+  await page.locator('select').selectOption({ label: 'Engineering' });
+  await page.locator('.config-open').click();
+  await page.getByText('Edit config').click();
+  const draft = page.locator('#draft');
+  await draft.fill('{');
+  assert.ok(await page.getByText('Download JSON').isDisabled());
+  assert.equal(await page.locator('h1').innerText(), 'Engineering');
+  await draft.fill(
+    JSON.stringify({
+      ...data.dashboards[0],
+      variables: data.variables,
+      dashboard: { title: 'Preview' },
+    })
+  );
+  assert.equal(await page.locator('h1').innerText(), 'Preview');
+  await page.getByText('Reset', { exact: true }).click();
+  assert.deepEqual(JSON.parse(await draft.inputValue()), data);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'links.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(
+      '<a href="https://example.com">Example</a><a href="javascript:alert(0)">Skip</a>'
+    ),
+  });
+  await page.getByRole('heading', { name: 'Bookmarks' }).waitFor();
+  const download = page.waitForEvent('download');
+  await page.getByText('Download JSON').click();
+  const file = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+  assert.equal(file.services.length, 1);
+  assert.equal(file.services[0].name, 'Example');
+  await page.locator('input[type=file]').setInputFiles('examples/personal.json');
+  await page.getByRole('heading', { name: 'Home base' }).waitFor();
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
